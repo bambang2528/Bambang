@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SPK — Kriteria</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+<style>
+  body {
+    font-family: 'Inter', sans-serif;
+    background: radial-gradient(circle at top left, #0b1220, #060d1a 70%);
+    color: #e6eef6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .glass {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    transition: all 0.4s ease;
+  }
+  .glass:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 4px 25px rgba(0, 165, 215, 0.25);
+  }
+  .nav-link {
+    color: #a8b3c4;
+    transition: color 0.3s ease;
+  }
+  .nav-link:hover {
+    color: #00a5d7;
+  }
+  .underline {
+    color: #00ffc8 !important;
+  }
+  .bg-primary {
+    background: linear-gradient(90deg, #00a5d7, #00ffc8);
+  }
+  button {
+    transition: all 0.3s ease;
+  }
+  button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 10px rgba(0, 255, 200, 0.3);
+  }
+  input[type=number] {
+    transition: border 0.3s ease, box-shadow 0.3s ease;
+  }
+  input[type=number]:focus {
+    border-color: #00ffc8;
+    box-shadow: 0 0 10px rgba(0, 255, 200, 0.2);
+    outline: none;
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .card {
+    animation: fadeInUp 0.6s ease forwards;
+    opacity: 0;
+  }
+</style>
+</head>
+<body class="p-6">
+  <script>
+// Proteksi halaman
+const token = localStorage.getItem('token');
+if (!token) {
+  alert("⚠️ Harap login terlebih dahulu!");
+  window.location.href = 'login.html';
+}
+
+// Fungsi logout
+function logout() {
+  localStorage.removeItem('token');
+  window.location.href = 'login.html';
+}
+</script>
+<nav class="max-w-7xl mx-auto flex items-center justify-between p-4 mb-8 glass rounded-xl sticky top-4 z-50">
+  <div class="flex items-center gap-3">
+    <a href="index.html" class="text-white font-semibold text-lg">CV. Mandala Mahardika</a>
+  </div>
+  <div class="flex gap-3 text-sm">
+    <a href="index.html" class="px-3 py-2 rounded-md nav-link">Dashboard</a>
+    <a href="vendor.html" class="px-3 py-2 rounded-md nav-link">Data Vendor</a>
+    <a href="kriteria.html" class="px-3 py-2 rounded-md nav-link underline">Kriteria</a>
+    <a href="hasil.html" class="px-3 py-2 rounded-md nav-link">Hasil</a>
+    <button onclick="logout()" class="px-3 py-2 rounded-md bg-red-600 hover:bg-red-500 text-white font-semibold">Logout</button>
+  </div>
+</nav>
+
+<main class="max-w-4xl mx-auto glass p-6 rounded-2xl card">
+  <h2 class="text-2xl font-semibold mb-4 flex items-center gap-2">
+    <i class="ri-sliders-line text-cyan-400"></i> Daftar Kriteria Penilaian
+  </h2>
+
+  <p class="text-sm text-gray-400 mb-4">
+    Atur bobot masing-masing kriteria sesuai prioritas. Klik <span class="text-cyan-300 font-semibold">Simpan</span> setelah mengubah nilai.
+  </p>
+
+  <div id="critList" class="mt-4 space-y-3"></div>
+
+  <div class="mt-6 flex justify-end">
+    <button id="normalizeBtn" class="px-5 py-2 rounded-md bg-primary text-black font-semibold">
+      Normalisasi Bobot (Total = 100%)
+    </button>
+  </div>
+</main>
+
+<script>
+const API_URL = "http://localhost:5000/api/criteria"; // sesuaikan port
+
+async function loadCriteria() {
+  const res = await fetch(API_URL);
+  const data = await res.json();
+  renderList(data);
+}
+
+function renderList(list) {
+  document.getElementById('critList').innerHTML = list.map(k=>`
+    <div class='flex items-center justify-between p-3 rounded-lg glass'>
+      <div>
+        <div class='font-semibold text-white'>${k.name}</div>
+        <div class='text-xs text-gray-400'>Tipe: ${k.type.toUpperCase()}</div>
+      </div>
+      <div class='flex items-center gap-2'>
+        <input data-crit='${k.id}' type='number' value='${k.weight}' step='0.01'
+          class='w-24 bg-transparent border border-gray-700 rounded px-2 py-1 text-right text-sm' />
+        <button data-edit='${k.id}' class='px-3 py-1 rounded-md bg-green-500 text-black font-semibold'>Simpan</button>
+        <button data-del='${k.id}' class='px-3 py-1 rounded-md bg-red-500 text-black font-semibold'>Hapus</button>
+      </div>
+    </div>`).join('');
+}
+
+// Simpan perubahan bobot
+document.getElementById('critList').addEventListener('click', async e => {
+  if (e.target.dataset.edit) {
+    const id = e.target.dataset.edit;
+    const val = parseFloat(document.querySelector(`[data-crit='${id}']`).value) || 0;
+    const res = await fetch(`${API_URL}/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ weight: val, name: "", type: "" })
+    });
+    const data = await res.json();
+    confetti({particleCount: 50, spread: 60, origin: {y: 0.7}});
+    loadKriteria();
+  }
+
+  // Hapus
+  if (e.target.dataset.del) {
+    if (confirm("Hapus kriteria ini?")) {
+      await fetch(`${API_URL}/${e.target.dataset.del}`, { method: "DELETE" });
+      loadCriteria();
+    }
+  }
+});
+
+// Normalisasi bobot
+document.getElementById('normalizeBtn').addEventListener('click', async () => {
+  const res = await fetch(API_URL);
+  const list = await res.json();
+  const total = list.reduce((s, x) => s + parseFloat(x.bobot || 0), 0) || 1;
+
+  for (const k of list) {
+    const newWeight = (parseFloat(k.bobot) / total).toFixed(4);
+    await fetch(`${API_URL}/${k.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: k.name, type: k.type, weight: newWeight })
+    });
+  }
+
+  confetti({particleCount:120,spread:80,origin:{y:0.6}});
+  loadCriteria();
+});
+
+loadCriteria();
+</script>
+
+</body>
+</html>

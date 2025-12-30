@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPK — Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: 'Inter', sans-serif;
+    background: radial-gradient(circle at top left, #0b172a, #040b13);
+    color: #e6eef6;
+    min-height: 100vh;
+  }
+  .glass {
+    background: rgba(255,255,255,0.03);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .nav-link {
+    color: #e0e8f8;
+    transition: all .25s ease;
+  }
+  .nav-link:hover {
+    color: #00e0ff;
+    text-shadow: 0 0 10px #00e0ff66;
+  }
+  .card {
+    transition: all .3s ease;
+    animation: fadeIn 0.7s ease both;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 15px #00e0ff33;
+  }
+  .bg-primary {
+    background-color: #00e0ff;
+  }
+  @keyframes fadeIn {
+    from {opacity: 0; transform: translateY(10px);}
+    to {opacity: 1; transform: translateY(0);}
+  }
+</style>
+</head>
+<body class="p-6">
+<script>
+// Proteksi halaman
+const token = localStorage.getItem('token');
+if (!token) {
+  alert("⚠️ Harap login terlebih dahulu!");
+  window.location.href = 'login.html';
+}
+
+// Fungsi logout
+function logout() {
+  localStorage.removeItem('token');
+  window.location.href = 'login.html';
+}
+</script>
+<!-- NAVBAR -->
+<nav class="max-w-7xl mx-auto flex items-center justify-between p-3 glass rounded-xl mb-6">
+  <div class="text-lg font-semibold tracking-wide text-white">CV. Mandala Mahardika</div>
+  <div class="flex items-center gap-3 text-sm">
+    <a href="index.html" class="px-3 py-2 rounded-md nav-link underline">Dashboard</a>
+    <a href="vendor.html" class="px-3 py-2 rounded-md nav-link">Data Vendor</a>
+    <a href="kriteria.html" class="px-3 py-2 rounded-md nav-link">Kriteria</a>
+    <a href="hasil.html" class="px-3 py-2 rounded-md nav-link">Hasil</a>
+    <button onclick="logout()" class="px-3 py-2 rounded-md bg-red-600 hover:bg-red-500 text-white font-semibold">Logout</button>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+  <!-- RINGKASAN -->
+  <section class="glass p-6 rounded-xl card">
+    <h2 class="text-xl font-semibold">📈 Ringkasan Cepat</h2>
+    <div class="grid grid-cols-3 gap-3 mt-4">
+      <div class="p-3 glass rounded-md text-center">
+        <div class="text-sm text-gray-400">Vendor</div>
+        <div id="countVendors" class="text-2xl font-bold text-cyan-400">0</div>
+      </div>
+      <div class="p-3 glass rounded-md text-center">
+        <div class="text-sm text-gray-400">Kriteria</div>
+        <div id="countCriteria" class="text-2xl font-bold text-cyan-400">0</div>
+      </div>
+      <div class="p-3 glass rounded-md text-center">
+        <div class="text-sm text-gray-400">Analisis Terakhir</div>
+        <div id="lastAnalysis" class="text-sm text-white">-</div>
+      </div>
+    </div>
+
+    <div class="mt-6 text-center">
+      <button id="gotoVendor" class="px-5 py-2.5 rounded-md bg-primary text-black font-semibold hover:scale-105 transition">
+        🚀 Lihat Vendor
+      </button>
+    </div>
+  </section>
+
+  <!-- HIGHLIGHTS -->
+  <section class="lg:col-span-2 glass p-6 rounded-xl card">
+    <h2 class="text-xl font-semibold">✨ Highlights</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+      <div class="p-4 glass rounded-md">
+        <div class="text-sm text-gray-400">Top 3 Vendor Terakhir</div>
+        <div id="topThree" class="mt-2 space-y-2 text-sm"></div>
+      </div>
+      <div class="p-4 glass rounded-md">
+        <div class="text-sm text-gray-400">Statistik Singkat</div>
+        <div id="stats" class="mt-2 text-sm text-gray-300"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- SCRIPT -->
+<script>
+const API_URL = "http://localhost:5000/api";
+
+// Ambil data vendor dan kriteria dari database
+async function loadData() {
+  try {
+    const [vRes, kRes] = await Promise.all([
+      fetch(`${API_URL}/vendor`),
+      fetch(`${API_URL}/criteria`)
+    ]);
+
+    const vendors = await vRes.json();
+    const criteria = await kRes.json();
+
+    document.getElementById('countVendors').textContent = vendors.length;
+    document.getElementById('countCriteria').textContent = criteria.length;
+    document.getElementById('stats').innerHTML = `
+      Total Vendor: ${vendors.length} • Total Kriteria: ${criteria.length}
+    `;
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+// Ambil hasil SAW terakhir dari backend
+async function loadLastResult() {
+  try {
+    const res = await fetch(`${API_URL}/vendor/saw`);
+    const result = await res.json();
+
+    if (result && result.length) {
+      document.getElementById('lastAnalysis').textContent = new Date().toLocaleDateString('id-ID');
+      const topThree = result.slice(0, 3);
+      document.getElementById('topThree').innerHTML = topThree
+        .map((r, i) => `
+          <div class='flex items-center justify-between'>
+            <div>${i + 1}. ${r.nama_vendor}</div>
+            <div class='font-semibold text-cyan-300'>${(r.nilai * 100).toFixed(2)}</div>
+          </div>
+        `).join('');
+    } else {
+      document.getElementById('topThree').innerHTML = `<div class='text-gray-500 italic'>Belum ada analisis</div>`;
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+document.getElementById('gotoVendor').onclick = () => location.href = 'vendor.html';
+
+loadData();
+loadLastResult();
+</script>
+
+</body>
+</html>
